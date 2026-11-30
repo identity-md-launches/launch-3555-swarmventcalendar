@@ -17,6 +17,107 @@ This change is the follow-up of an external audit, made before deployment:
 Nothing is deployed by this repository change. The predecessor contract `FiveWords`, its tests
 and its ABI remain in the repository untouched; they are not part of the launch.
 
+## Website
+
+The calendar's site is **swarmvent**, the owner's own static app, hosted from this repository.
+It is live on Ethereum mainnet against the deployed SwarmventCalendar
+`0xa6c835F3791BeA91820267155E1291b752128376`, which is named in `web/deployment.json`.
+The site runs in the visitor's browser:
+
+- reads the chain over the public RPCs `ethereum-rpc.publicnode.com` and
+  `ethereum.public.blockpi.network`;
+- reads door data from `api.imd.fun` and artwork through the IPFS gateway `imd-ipfs.xyz`;
+- has visitors sign with their own wallets (EIP-6963 browser wallets or a wallet's in-app browser).
+
+There is no backend and no key.
+
+| Path | What it is |
+| --- | --- |
+| `web/` | The site as delivered by the owner: 34 files, `index.html` at the root, no build step. ethers.js is vendored in `web/vendor/`. |
+| `dist/` | The hosted export: a byte-identical copy of `web/`. All asset URLs are relative (`./…`), so it works at a gateway subpath or an ENS name. Routes are hash routes (`#door/5`, `#list`, `#my-doors`, `#how`, `#menu`, `#wallet`). |
+| `docs/site-files.sha256` | sha256 of every file in `web/` |
+| `scripts/export-site.sh` | Rebuilds `dist/` from `web/` and verifies it |
+| `scripts/verify-site.mjs` | Checks `web/` against the manifest, `dist/` against `web/`, and the contract address |
+| `DESIGN.md` | Tokens, typography, layout and components of the site |
+| `artifacts/validation.md` | Checks run for this delivery, the design review, findings and limitations |
+
+### Install, preview, rebuild
+
+Nothing needs installing. There are no npm dependencies, and the only requirement is Node 18+ for the
+checks.
+
+```sh
+# preview the hosted export (any static server works; open http://localhost:8080/)
+python3 -m http.server 8080 --directory dist
+
+# rebuild dist/ from web/ after the owner delivers new site files, then verify
+sh scripts/export-site.sh
+
+# verify only
+node scripts/verify-site.mjs
+```
+
+`?preview=eve|collecting|day1|archive` in the URL switches to the site's local preview scenarios.
+These use sample data and no wallet, for example `http://localhost:8080/?preview=archive#door/6`.
+
+When the owner ships new site files, replace `web/` with them, then regenerate the manifest with
+`(cd web && find . -type f | sort | xargs sha256sum) > docs/site-files.sha256`, then run
+`sh scripts/export-site.sh`.
+
+### Checks run for this delivery
+
+Run on 2026-11-30. Details and full output are in `artifacts/validation.md`.
+
+- `sh scripts/export-site.sh`: exit 0, `OK: 34 files in web/ match docs/site-files.sha256; dist/ is identical`.
+- `node --check` on all 11 JavaScript modules: all pass. The site has no TypeScript, so no `tsc` step
+  applies.
+- The ABI in `web/assets/swarmvent-abi.json` is identical to `forge inspect` of
+  `src/SwarmventCalendar.sol`, and its hash matches the deployment record. The live runtime code
+  hash on mainnet equals `runtimeCodeHash` in `web/deployment.json`.
+- Design probe (`taste.mjs`) on `dist/` at 320/390/1440:
+  - passed: render, layout, targets, contrast, motion and the copy checks;
+  - flagged for the owner (not changed, see below): uppercase "Door list" button, more than six type
+    sizes, monospace prose, and missing `og:title`/`og:image`.
+- Playwright interaction script in Chromium at 390 and 1440, served under a subpath: 32/32 pass.
+  It covered the live chain read, 24 doors, opening a door, Door list, keyboard door navigation, every
+  view, the sample film loading, and 0 console errors.
+- Not run:
+  - WebKit/Safari: the browser will not start on this machine because a system library is missing;
+  - screen reader, native zoom and physical devices;
+  - anything after connecting a wallet (connect, sign, pay, mint).
+
+### Decisions made for this delivery
+
+The brief asked for the folder "used unchanged". That conflicts with the network's 8 MiB limit on
+what a submission adds: the original folder is 10.58 MB (9.7 MB packed). The limit wins, so the
+smallest change that fits was made:
+
+- **`assets/advent-house.webp`** went from lossless (1.51 MB) to lossy WebP at quality 92 (0.71 MB). It
+  keeps the same name, format and 1536×1024 size, and measures luma SSIM 0.998 against the original.
+- **`assets/sample-film.mp4`**, the local preview film, was re-encoded from about 2.07 Mb/s to
+  1.1 Mb/s H.264 (2.06 MB to 1.27 MB). It keeps the same name, 1080×1080 size, 24 fps, 7.5 s length,
+  and the original audio and tags.
+- **The other 32 files are byte-identical**, including `door-01-artwork.png`. That file's embedded
+  content credentials would be broken by any re-encode.
+
+Other decisions:
+
+- **`index.html` is unchanged**, so it keeps its title, favicon and description but has no `og:title`
+  or `og:image`. The brief's "no file changed" was taken over the general share-tag criterion.
+- **`dist/` is a copy of `web/`**, because the publisher serves `dist/`. Git stores identical files
+  once, so the copy adds no size.
+- **The repository the files were taken from is not named** here or in the site. It is only where
+  the files came from, and this repository remains the calendar's official one.
+
+### After launch
+
+- **Share tags (owner):** to make shared links unfurl, add `og:title` and `og:image` to the owner's
+  `index.html` (for example `./assets/door-01-thumb.webp`), then rebuild with the steps above.
+- **Original media (owner):** if a larger submission budget becomes available, the originals can
+  replace the two re-encoded files. Their sha256 values are
+  `50c69015c6ce3c460cdb2c14585b9ec1e599eb9233931bdfa78ed5b8e260e05f` (advent-house.webp) and
+  `099437c3abba665f69b6f8fad07ad266862866fc35baa64fd8a6d895efb5ac5f` (sample-film.mp4).
+
 ## Participation and payments
 
 - `today()` returns the active door, 1–24, or zero outside the season.
