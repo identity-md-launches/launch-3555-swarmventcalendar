@@ -81,6 +81,8 @@ Run on 2026-11-30. Details and full output are in `artifacts/validation.md`.
 - Playwright interaction script in Chromium at 390 and 1440, served under a subpath: 32/32 pass.
   It covered the live chain read, 24 doors, opening a door, Door list, keyboard door navigation, every
   view, the sample film loading, and 0 console errors.
+- Restored-media check (Chromium, 390 wide, served `dist/`): `advent-house.webp` 200, 1,508,974 B,
+  decodes 1536×1024; `sample-film.mp4` 200, 2,056,779 B, metadata 1080×1080, 7.5 s.
 - Not run:
   - WebKit/Safari: the browser will not start on this machine because a system library is missing;
   - screen reader, native zoom and physical devices;
@@ -88,17 +90,16 @@ Run on 2026-11-30. Details and full output are in `artifacts/validation.md`.
 
 ### Decisions made for this delivery
 
-The brief asked for the folder "used unchanged". That conflicts with the network's 8 MiB limit on
-what a submission adds: the original folder is 10.58 MB (9.7 MB packed). The limit wins, so the
-smallest change that fits was made:
+The brief asked for the folder "used unchanged", and it ships that way: **all 34 files in `web/` are
+byte-identical to the pinned commit** (same paths, same Git blob IDs as the source tree). An earlier
+delivery re-encoded `assets/advent-house.webp` and `assets/sample-film.mp4` to save space; both have
+been restored from the pinned commit and `dist/` was re-exported from them:
 
-- **`assets/advent-house.webp`** went from lossless (1.51 MB) to lossy WebP at quality 92 (0.71 MB). It
-  keeps the same name, format and 1536×1024 size, and measures luma SSIM 0.998 against the original.
-- **`assets/sample-film.mp4`**, the local preview film, was re-encoded from about 2.07 Mb/s to
-  1.1 Mb/s H.264 (2.06 MB to 1.27 MB). It keeps the same name, 1080×1080 size, 24 fps, 7.5 s length,
-  and the original audio and tags.
-- **The other 32 files are byte-identical**, including `door-01-artwork.png`. That file's embedded
-  content credentials would be broken by any re-encode.
+- `assets/advent-house.webp`: 1,508,974 bytes, sha256 `50c69015c6ce3c460cdb2c14585b9ec1e599eb9233931bdfa78ed5b8e260e05f`
+- `assets/sample-film.mp4`: 2,056,779 bytes, sha256 `099437c3abba665f69b6f8fad07ad266862866fc35baa64fd8a6d895efb5ac5f`
+
+`docs/site-files.sha256` now records those original values, so `node scripts/verify-site.mjs`
+checks the pinned bytes rather than replacements.
 
 Other decisions:
 
@@ -113,10 +114,21 @@ Other decisions:
 
 - **Share tags (owner):** to make shared links unfurl, add `og:title` and `og:image` to the owner's
   `index.html` (for example `./assets/door-01-thumb.webp`), then rebuild with the steps above.
-- **Original media (owner):** if a larger submission budget becomes available, the originals can
-  replace the two re-encoded files. Their sha256 values are
-  `50c69015c6ce3c460cdb2c14585b9ec1e599eb9233931bdfa78ed5b8e260e05f` (advent-house.webp) and
-  `099437c3abba665f69b6f8fad07ad266862866fc35baa64fd8a6d895efb5ac5f` (sample-film.mp4).
+- **Known issues in the owner's files (owner):** these were reported in review. The overlap was
+  measured here in Chromium at 844×390, and the other three are visible in the source. Fixing them
+  means editing `web/`, which the brief forbids for this delivery. They are left for an
+  owner-approved source revision:
+  - `calendar-desktop.css` (compact nameplate, `max-width: 650px` container query): in short
+    landscape viewports (about 844×390, 1024×400) the live countdown runs under the "Door list"
+    button. Suggested fix: `flex-wrap: wrap; gap: 2px 8px` on `.nameplate .season-stamp` and
+    `white-space: normal` on `.live-today`.
+  - `panels.mjs` "Check for wallets": with no wallet installed the panel re-renders, focus drops to
+    the page body and nothing is announced. Suggested fix: keep focus and write a "No Ethereum wallet
+    found" message to the status region.
+  - `app.mjs` startup error: "Try again" is a link to the current URL, so on a `#door/N` link it only
+    changes the fragment and never reruns startup. Suggested fix: a button that calls `location.reload()`.
+  - `facade.mjs` counters say "X of 24 doors open" while counting funded doors. Suggested wording:
+    "X of 24 doors funded".
 
 ## Participation and payments
 
