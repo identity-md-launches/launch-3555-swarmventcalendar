@@ -39,7 +39,6 @@ There is no backend and no key.
 | `scripts/export-site.sh` | Rebuilds `dist/` from `web/` and verifies it |
 | `scripts/verify-site.mjs` | Checks `web/` against the manifest, `dist/` against `web/`, and the contract address |
 | `DESIGN.md` | Tokens, typography, layout and components of the site |
-| `artifacts/validation.md` | Checks run for this delivery, the design review, findings and limitations |
 
 ### Install, preview, rebuild
 
@@ -115,13 +114,17 @@ Other decisions:
 - **Share tags (owner):** to make shared links unfurl, add `og:title` and `og:image` to the owner's
   `index.html` (for example `./assets/door-01-thumb.webp`), then rebuild with the steps above.
 - **Known issues in the owner's files (owner):** these were reported in review. The overlap was
-  measured here in Chromium at 844×390, and the other three are visible in the source. Fixing them
+  measured here in Chromium at 844×390, and the other four are visible in the source. Fixing them
   means editing `web/`, which the brief forbids for this delivery. They are left for an
   owner-approved source revision:
   - `calendar-desktop.css` (compact nameplate, `max-width: 650px` container query): in short
     landscape viewports (about 844×390, 1024×400) the live countdown runs under the "Door list"
     button. Suggested fix: `flex-wrap: wrap; gap: 2px 8px` on `.nameplate .season-stamp` and
     `white-space: normal` on `.live-today`.
+  - `site.css` (phone register, phone media query): at 320 wide during collection the one-line
+    summary ("Door 01 · 0 IMD · 23h 59m left") pushes the fixed-width "Door list" button about
+    31px past the viewport (page scroll width ~351px). Suggested fix: `min-width: 0;
+    white-space: normal; overflow-wrap: anywhere` on `.phone-register .season-stamp`.
   - `panels.mjs` "Check for wallets": with no wallet installed the panel re-renders, focus drops to
     the page body and nothing is announced. Suggested fix: keep focus and write a "No Ethereum wallet
     found" message to the status region.
