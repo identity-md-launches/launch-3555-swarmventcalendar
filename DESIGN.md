@@ -1,6 +1,7 @@
 # Swarmvent Calendar website: design system
 
-This documents the site as it ships in `web/` (and its byte-identical export `dist/`). The site is the
+This documents the site as it ships in `web/` (and its byte-identical export `dist/`), site build
+`2026-12-01`: 33 files, all in the root or in `assets/`. The site is the
 owner's finished static app, hosted unchanged; nothing here was redesigned. All values below are taken
 from the source files named beside them. A later page should reuse these tokens and components rather
 than add new ones.
@@ -19,7 +20,8 @@ the only serif is Gloock, on the 24 door numbers painted over the house illustra
 Composition rules that hold everywhere:
 
 - The house and its doors come first; details open beside it (desktop dialog) or below it (phone panel).
-- Data is read from the chain and stated plainly ("0 of 24 doors open", "Door 01 opens in 00h 31m").
+- Data is read from the chain and stated plainly ("0 of 24 doors funded", "Door 01 · 0 IMD · 23h 01m left",
+  "Door 01 starts collecting in 00h 31m").
 - Hard edges and bevels instead of radii; no gradients behind text; no decorative motion.
 
 ## Colors
@@ -53,8 +55,8 @@ Literal values used for single roles:
 
 `color-scheme: dark` is set on `:root`. There is no light theme.
 
-Measured: the taste probe found all measured text at 4.5:1 or better (3:1 for large text) at 320, 390 and
-1440 wide (see `artifacts/validation.md`). Pairs over the illustration itself were not measured.
+Measured on 2026-12-01: the taste probe found all measured text at 4.5:1 or better (3:1 for large text) at 320, 390 and
+1440 wide (see `docs/validation.md`). Pairs over the illustration itself were not measured.
 
 ## Typography
 
@@ -65,7 +67,8 @@ Families (`web/site.css:1-19`), all served locally from `web/assets/`:
 | `Plex` (IBM Plex Mono) | `plex-regular.ttf`, `plex-semibold.ttf` | 400; 600–800 maps to semibold | Everything: headings, body, controls, numbers. Token `--mono: Plex, "Courier New", monospace` |
 | `Gloock` | `gloock.ttf` | 400 | Door numbers on the house only (`.door-number`, `site.css:128`) |
 
-Licenses: `assets/plex-license.txt`, `assets/gloock-license.txt`. `font-display: swap`; Plex regular and
+Licenses: `assets/plex-license.txt`, `assets/gloock-license.txt`. The faces are `.ttf` (`format("truetype")`,
+`site.css:1-17`), not `.woff2`. `font-display: swap`; Plex regular and
 Gloock are preloaded in `index.html`. Chromium reported `Plex 400` and `Plex 600 800` loaded on the
 rendered page.
 
@@ -87,6 +90,14 @@ labels (nav, stamps, buttons) with positive tracking and `text-transform: upperc
 `font-variant-numeric: tabular-nums` (`panels.css:125`, `panels.css:219`). Long values (addresses, amounts, words) use
 `overflow-wrap: anywhere`.
 
+## Page metadata
+
+`index.html` carries the title "Swarmvent Calendar", a description, `theme-color: #000000`, the
+`assets/door.svg` favicon, Open Graph and Twitter card tags. `og:image` is `assets/swarmvent-share.jpg`
+(1200×630), referenced by its absolute URL on `https://swarmvent.imd.site/` (`index.html:15`, `index.html:23`).
+A Content-Security-Policy meta tag allows connections only to the page itself, the two RPCs,
+`api.imd.fun` and `imd-ipfs.xyz`. A new page that fetches elsewhere must extend it.
+
 ## Layout
 
 - **Gutter** `--gutter: clamp(16px, 2.6563vw, 52px)`, `12px` at ≤720px (`site.css:30`, `site.css:221`).
@@ -102,16 +113,20 @@ labels (nav, stamps, buttons) with positive tracking and `text-transform: upperc
   (`.phone-register`); the selected door's panel renders inline below the house (`#inline-panel`).
 - **≤370px / ≤340px**: header gap and type shrink further (`site.css:268`, `panels.css:323`).
 - **Short landscape** (`max-height: 520–560px`): nameplate and scene compress (`calendar.css:75`, `calendar-desktop.css:31`).
+- **Compact nameplate** (`@container (max-width: 650px)`, `calendar-desktop.css:19-27`): the season stamp is a
+  wrapping flex row (`flex-wrap: wrap; gap: 1px 8px`) and the live countdown may wrap
+  (`.season-stamp .live-today { white-space: normal }`, `calendar.css:65`), so it never runs under the
+  Door list button. Checked in Chromium at 844×390 and 1024×400.
 - Panels: `.panel-station` `width: min(46rem, calc(100% - 30px))`, door panels `max-width: 37rem`.
 
-Observed: no horizontal scroll at 320, 390 and 1440; at 390 and 320 the title, the whole house and the
+Observed on 2026-12-01 in Chromium: no horizontal scroll at 320, 390 and 1440, on every hash route; at 390 and 320 the title, the whole house and the
 season stamp with the Door list button fit on the first screen, with today's door panel starting below.
 
 ## Elevation & Depth
 
 Depth is drawn, not floated: metal plates use one-pixel inset bevels
 (`box-shadow: inset 1px 1px #f1f1e9, inset -1px -1px var(--rail)`, `site.css:76`) and screens use inset
-rules (`inset 0 0 0 1px #70736a, inset 0 0 0 3px #182b1c`, `site.css:171`). The only drop shadow is
+rules (`inset 0 0 0 1px #70736a, inset 0 0 0 3px #182b1c`, `site.css:170`). The only drop shadow is
 the dialog's `0 14px 44px rgb(0 0 0 / 50%)` (`panels.css:271`) over a 64% black backdrop. The probe found
 no element with both a border and a shadow, no cards inside cards and no gradient text.
 
@@ -133,8 +148,13 @@ Borders are 1–2px solid; panel frames use `2px solid #191b19`.
 | Secondary key | `.terminal-key` (`site.css:197-202`) | Outlined dark-green link button, min height 44px ("View Door 01"). |
 | Status row and progress | `.p-statusrow`, `.p-state`, `.p-progress` | Dot plus state word (Upcoming, Collecting, Delivered…), date, raised/target in IMD, five-segment bar. |
 | Word and amount entry | `input[name="word"]`, `input[name="slider"]`, `.p-number-field` (`panels.css:142-150`) | Labelled fields with help text, min height 43–46px; errors in `.p-error`, results in `.p-feedback`. |
+| Delivered artwork | `panels.mjs` (`mediaContent`, the door record), `media.mjs` (`displayArtwork`, `deliveryFileLinks`) | `<figure class="p-artwork">` with an image or a `<video controls muted preload="none">` with a poster. When media can't be shown inline, the panel lists "Open artwork/poster/film on ⟨host⟩" links (`.p-text-link`, new tab) and a free "Retry artwork" command. A "Loading the delivered artwork…" status shows while it loads. |
+| Startup error | `app.mjs`, `.load-error` (`site.css:211-212`) | Message on a screen surface with an underlined "Try again" `<button>` that reloads the page. |
 | Network notice | `#network-notice` (`index.html`, `calendar.css:54`) | `role="status"` banner with a "Retry connection" button when the public RPCs fail. |
-| Footer | `.site-footer` (`site.css:205-211`) | Risk line, "Calendar details" link, live UTC clock. |
+| Footer | `.site-footer` (`site.css:204-210`) | Risk line, "Calendar details" link, live UTC clock. |
+
+Wallet discovery: with no wallet, "Check for wallets" keeps focus and writes "No wallet found…" to the
+panel's `[data-feedback]` status (observed in Chromium).
 
 Focus: every control shows a 2px amber outline (`:focus-visible`); the dialog takes focus on open and
 returns it to the opening door on Escape (observed in Chromium). Animations stop under
