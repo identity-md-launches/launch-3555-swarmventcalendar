@@ -20,20 +20,30 @@ and its ABI remain in the repository untouched; they are not part of the launch.
 ## Website
 
 The calendar's site is **swarmvent**, the owner's own static app, hosted from this repository.
-This version (site build `2026-12-01`) is live on Ethereum mainnet against the deployed SwarmventCalendar
+This version (site build `2026-12-02`) is live on Ethereum mainnet against the deployed SwarmventCalendar
 `0xa6c835F3791BeA91820267155E1291b752128376`, which is named in `web/deployment.json`.
 The site runs in the visitor's browser:
 
-- reads the chain over the public RPCs `ethereum-rpc.publicnode.com` and
-  `ethereum.public.blockpi.network`;
+- reads the chain over four public RPCs, in this order: `ethereum-rpc.publicnode.com`,
+  `gateway.tenderly.co`, `rpc.mevblocker.io` and `ethereum.public.blockpi.network`;
 - reads door data from `api.imd.fun` and artwork through the IPFS gateway `imd-ipfs.xyz`;
 - has visitors sign with their own wallets (EIP-6963 browser wallets or a wallet's in-app browser).
 
 There is no backend and no key.
 
+**What this version changes.** The previous hosted copy could fail to load with "Ethereum RPC returned
+HTTP 403". PublicNode's keyless endpoint now treats the calendar's event history (`eth_getLogs` from the
+deployment block on) as an archive request and refuses it with HTTP 403. This version adds two public
+RPCs, Tenderly and MEV Blocker. When an endpoint refuses event history as an archive request, it is left
+out of later history reads for that session but still serves every other read. Current-state calls and
+history reads each start at the endpoint that last answered them. A block-range or result-size refusal
+still splits the range, but a rate limit no longer does. Only three files differ from the previous
+version: `chain.mjs` (the RPC logic), `deployment.json` (the two new `rpcUrls`) and `index.html` (its
+Content-Security-Policy allows the two new hosts). The contract address and all other files are unchanged.
+
 | Path | What it is |
 | --- | --- |
-| `web/` | The site as delivered by the owner: 33 files totalling 6,200,375 bytes, `index.html` at the root, no build step. Every file is in the root or in `assets/`. ethers.js ships as `assets/ethers.mjs`, and there is no `vendor/` folder any more. |
+| `web/` | The site as delivered by the owner: 33 files totalling 6,202,146 bytes, `index.html` at the root, no build step. Every file is in the root or in `assets/`. ethers.js ships as `assets/ethers.mjs`. |
 | `dist/` | The hosted export: a byte-identical copy of `web/`, every file at the same path. All asset URLs are relative (`./…`), so it works at a gateway subpath or an ENS name. Routes are hash routes (`#door/5`, `#list`, `#my-doors`, `#how`, `#menu`, `#wallet`). |
 | `docs/site-files.sha256` | sha256 of every file in `web/` |
 | `scripts/export-site.sh` | Rebuilds `dist/` from `web/` and verifies it |
@@ -62,15 +72,15 @@ Open the site over HTTP, not as a `file://` page: browsers refuse ES modules loa
 These use sample data and no wallet, for example `http://localhost:8080/?preview=archive#door/6`.
 
 When the owner ships new site files, replace `web/` with them, then regenerate the manifest with
-`(cd web && find . -type f | sort | xargs sha256sum) > docs/site-files.sha256`, then run
+`(cd web && find . -type f | sort | sed 's|^\./||' | xargs sha256sum) > docs/site-files.sha256`, then run
 `sh scripts/export-site.sh`.
 
 ### Checks run for this delivery
 
-Run on 2026-12-01 against the committed `dist/`. Details are in `docs/validation.md`.
+Run on 2026-12-02 against the committed `dist/`. Details are in `docs/validation.md`.
 
-- **Source fidelity:** all 33 files in `web/` have the same paths and Git blob IDs as the source tree
-  at the pinned commit. No file was added, changed or left out, and their sizes total 6,200,375 bytes.
+- **Source fidelity:** `diff -r` finds no difference between `web/` and the pinned commit's `web/`
+  folder. It has 33 files, none added, changed or left out, totalling 6,202,146 bytes.
 - **Export:** `sh scripts/export-site.sh` exits 0 with
   `OK: 33 files in web/ match docs/site-files.sha256; dist/ is identical; contract 0xa6c835F3791BeA91820267155E1291b752128376 on chain 1`.
 - **Syntax:** `node --check` passes on all 11 JavaScript modules, `assets/ethers.mjs` included. The site
@@ -80,24 +90,25 @@ Run on 2026-12-01 against the committed `dist/`. Details are in `docs/validation
     `src/SwarmventCalendar.sol:SwarmventCalendar` (121 entries).
   - The keccak256 of the live mainnet runtime code at the contract address equals `runtimeCodeHash`
     in `web/deployment.json` (`0x3b1379d5…058d`).
-- **Interaction test** (Playwright 1.64, Chromium, `dist/` served under the subpath `/ipfs/bafytest/`):
-  **56 passed, 0 failed** at 390×844, 320×640 and 1440×900. It covered:
-  - the live chain read ("0 of 24 doors funded"), 24 doors, opening a door by click, Door list, and
-    every hash route;
-  - no horizontal overflow, the heading on the first screen, arrow-key door navigation, and the
-    deployed address on "How it works";
-  - the archive preview film, and 0 console errors.
-  - Every local file the app requested was served with status 200, `assets/ethers.mjs` included. The
-    previous copy failed at exactly this step, because its `vendor/` folder was not served.
-- **Keyboard and states (Chromium):**
-  - Enter on a door opens the dialog with focus inside, and Escape closes it and returns focus to the door.
-  - "Check for wallets" with no wallet keeps focus and writes "No wallet found…" to the status region.
-  - Under reduced motion, 0 animations run.
-  - At 844×390 and 1024×400 the countdown no longer overlaps the Door list button.
+- **The 403 is fixed:**
+  - Called directly, `eth_getLogs` from the deployment block returns HTTP 403 "Archive requests require
+    a personal token" from PublicNode. Tenderly, MEV Blocker and BlockPI each return the contract's logs.
+  - In the browser, PublicNode refuses one history read per session with 403. Tenderly then serves
+    the history, and the page loads without an error ("1 of 24 doors funded").
+  - With Tenderly blocked, MEV Blocker and BlockPI serve the history. With Tenderly and MEV Blocker both
+    blocked, BlockPI serves it alone. The page loads in both cases.
+- **Interaction test** (Playwright, Chromium, `dist/` served under the subpath `/ipfs/bafytest/`):
+  **67 passed, 0 failed** at 390×844, 320×640 and 1440×900. It covered:
+  - the live chain read, 24 doors, no "HTTP 403" text, and the network notice staying hidden;
+  - opening a door by click, every hash route, no horizontal overflow, and the heading on the first screen;
+  - arrow-key door navigation, door 02's live collecting state (0.20 / 0.50 IMD), the deployed address on
+    "How it works", and "Check for wallets" with no wallet;
+  - every local file was served with status 200. The only console error is the browser's own log of
+    PublicNode's single 403, which the site handles.
 - **Design probe** (`taste.mjs` at 320/390/1440): 12 of 16 checks pass, including render, layout, targets,
   contrast, motion and share. Four checks flag choices in the owner's files: uppercase "Door list",
-  nav/brand chrome read as eyebrows, more than six type sizes, and monospace prose. They are recorded,
-  not changed, because the brief keeps the files unchanged.
+  nav/brand chrome read as eyebrows, more than six type sizes, and monospace prose. These files did not
+  change in this version. The findings are recorded, not fixed, because the brief keeps the files unchanged.
 - **Not run:**
   - WebKit/Safari and Firefox;
   - screen readers, native 200% zoom and physical devices;
@@ -109,25 +120,18 @@ Run on 2026-12-01 against the committed `dist/`. Details are in `docs/validation
 - **The folder is used unchanged.** All 33 files ship byte-identical, at their paths, in both `web/`
   and `dist/`. `dist/` is a copy because the publisher serves `dist/`. Git stores identical files
   once, so the copy adds no size.
-- **The owner's new version removes files.** `vendor/ethers.mjs` and `vendor/ethers-LICENSE.md`
-  moved to `assets/`. `assets/house.webp` and `assets/sample-print.webp` are gone. `assets/swarmvent-share.jpg`
-  is new. Re-encoded `door-01-artwork.png` and `sample-film.mp4` replace the earlier ones. None of
-  the removed files is referenced by the new site.
-- **Share tags come from the owner's `index.html`.** It now has `og:title`, `og:image`, Twitter card tags,
-  a description and the `assets/door.svg` favicon. `og:image` and `og:url` are absolute URLs on
-  `https://swarmvent.imd.site/`. On 2026-12-01 that host answered `/` with 200, but answered
-  `/assets/swarmvent-share.jpg` with 404, because it still serves the previous version. The image
-  resolves once this version is served there. The file itself ships in `dist/assets/`.
+- **Share tags come from the owner's `index.html`:** `og:title`, `og:image`, Twitter card tags, a
+  description and the `assets/door.svg` favicon. `og:image` and `og:url` are absolute URLs on
+  `https://swarmvent.imd.site/`. The image file ships in `dist/assets/swarmvent-share.jpg`.
 - **The repository the files were taken from is not named** here or in the site. It is only where
   the files came from, and this repository remains the calendar's official one.
 
 ### After launch
 
-- **Owner follow-ups:** the five issues reported against the previous version are all fixed in this
-  version: short-landscape overlap, 320-wide overflow, "Check for wallets" focus, the startup
-  "Try again" button, and the "funded" wording. What remains is design-probe polish in the owner's
-  files, listed in `docs/validation.md`: uppercase labels, the number of type sizes, monospace
-  prose, and `.ttf` instead of `.woff2` fonts. None of them blocks a task.
+- **Owner follow-ups:** what remains is design-probe polish in the owner's files, listed in
+  `docs/validation.md`: uppercase labels, the number of type sizes, monospace prose, and `.ttf`
+  instead of `.woff2` fonts. None of them blocks a task. PublicNode still serves all current-state
+  reads. If another endpoint starts refusing history, the remaining ones carry it.
 
 ## Participation and payments
 

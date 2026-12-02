@@ -1,7 +1,7 @@
 # Swarmvent Calendar website: design system
 
 This documents the site as it ships in `web/` (and its byte-identical export `dist/`), site build
-`2026-12-01`: 33 files, all in the root or in `assets/`. The site is the
+`2026-12-02`: 33 files, all in the root or in `assets/`. The site is the
 owner's finished static app, hosted unchanged; nothing here was redesigned. All values below are taken
 from the source files named beside them. A later page should reuse these tokens and components rather
 than add new ones.
@@ -55,7 +55,7 @@ Literal values used for single roles:
 
 `color-scheme: dark` is set on `:root`. There is no light theme.
 
-Measured on 2026-12-01: the taste probe found all measured text at 4.5:1 or better (3:1 for large text) at 320, 390 and
+Measured on 2026-12-02: the taste probe found all measured text at 4.5:1 or better (3:1 for large text) at 320, 390 and
 1440 wide (see `docs/validation.md`). Pairs over the illustration itself were not measured.
 
 ## Typography
@@ -95,8 +95,9 @@ labels (nav, stamps, buttons) with positive tracking and `text-transform: upperc
 `index.html` carries the title "Swarmvent Calendar", a description, `theme-color: #000000`, the
 `assets/door.svg` favicon, Open Graph and Twitter card tags. `og:image` is `assets/swarmvent-share.jpg`
 (1200×630), referenced by its absolute URL on `https://swarmvent.imd.site/` (`index.html:15`, `index.html:23`).
-A Content-Security-Policy meta tag allows connections only to the page itself, the two RPCs,
-`api.imd.fun` and `imd-ipfs.xyz`. A new page that fetches elsewhere must extend it.
+A Content-Security-Policy meta tag allows connections only to the page itself, the four RPCs
+(`ethereum-rpc.publicnode.com`, `gateway.tenderly.co`, `rpc.mevblocker.io`,
+`ethereum.public.blockpi.network`), `api.imd.fun` and `imd-ipfs.xyz`. A new page that fetches elsewhere must extend it.
 
 ## Layout
 
@@ -119,7 +120,7 @@ A Content-Security-Policy meta tag allows connections only to the page itself, t
   Door list button. Checked in Chromium at 844×390 and 1024×400.
 - Panels: `.panel-station` `width: min(46rem, calc(100% - 30px))`, door panels `max-width: 37rem`.
 
-Observed on 2026-12-01 in Chromium: no horizontal scroll at 320, 390 and 1440, on every hash route; at 390 and 320 the title, the whole house and the
+Observed on 2026-12-02 in Chromium: no horizontal scroll at 320, 390 and 1440, on every hash route; at 390 and 320 the title, the whole house and the
 season stamp with the Door list button fit on the first screen, with today's door panel starting below.
 
 ## Elevation & Depth
@@ -150,7 +151,7 @@ Borders are 1–2px solid; panel frames use `2px solid #191b19`.
 | Word and amount entry | `input[name="word"]`, `input[name="slider"]`, `.p-number-field` (`panels.css:142-150`) | Labelled fields with help text, min height 43–46px; errors in `.p-error`, results in `.p-feedback`. |
 | Delivered artwork | `panels.mjs` (`mediaContent`, the door record), `media.mjs` (`displayArtwork`, `deliveryFileLinks`) | `<figure class="p-artwork">` with an image or a `<video controls muted preload="none">` with a poster. When media can't be shown inline, the panel lists "Open artwork/poster/film on ⟨host⟩" links (`.p-text-link`, new tab) and a free "Retry artwork" command. A "Loading the delivered artwork…" status shows while it loads. |
 | Startup error | `app.mjs`, `.load-error` (`site.css:211-212`) | Message on a screen surface with an underlined "Try again" `<button>` that reloads the page. |
-| Network notice | `#network-notice` (`index.html`, `calendar.css:54`) | `role="status"` banner with a "Retry connection" button when the public RPCs fail. |
+| Network notice | `#network-notice` (`index.html`, `calendar.css:54`) | `role="status"` banner with a "Retry connection" button when the public RPCs fail. It stays hidden when an endpoint only refuses event history (PublicNode's archive 403), because the other RPCs serve it (`chain.mjs:93-163`). |
 | Footer | `.site-footer` (`site.css:204-210`) | Risk line, "Calendar details" link, live UTC clock. |
 
 Wallet discovery: with no wallet, "Check for wallets" keeps focus and writes "No wallet found…" to the
