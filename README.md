@@ -20,7 +20,7 @@ and its ABI remain in the repository untouched; they are not part of the launch.
 ## Website
 
 The calendar's site is **swarmvent**, the owner's own static app, hosted from this repository.
-This version (site build `2026-12-02`) is live on Ethereum mainnet against the deployed SwarmventCalendar
+This version (site build `2026-12-07`) is live on Ethereum mainnet against the deployed SwarmventCalendar
 `0xa6c835F3791BeA91820267155E1291b752128376`, which is named in `web/deployment.json`.
 The site runs in the visitor's browser:
 
@@ -31,19 +31,28 @@ The site runs in the visitor's browser:
 
 There is no backend and no key.
 
-**What this version changes.** The previous hosted copy could fail to load with "Ethereum RPC returned
-HTTP 403". PublicNode's keyless endpoint now treats the calendar's event history (`eth_getLogs` from the
-deployment block on) as an archive request and refuses it with HTTP 403. This version adds two public
-RPCs, Tenderly and MEV Blocker. When an endpoint refuses event history as an archive request, it is left
-out of later history reads for that session but still serves every other read. Current-state calls and
-history reads each start at the endpoint that last answered them. A block-range or result-size refusal
-still splits the range, but a rate limit no longer does. Only three files differ from the previous
-version: `chain.mjs` (the RPC logic), `deployment.json` (the two new `rpcUrls`) and `index.html` (its
-Content-Security-Policy allows the two new hosts). The contract address and all other files are unchanged.
+**What this version changes.** Only the door details change.
+
+- Each door lists the words its artwork was made from: "Contributed words" before an order, and
+  "Words used" once ordered.
+- A door whose artwork has arrived links the swarm job that made it on the IMD Explorer
+  (`https://explorer.imd.fun/jobs/<job id>`). The job id is found in the delivery's result manifest on IPFS,
+  or else in the Intake record on `api.imd.fun`.
+
+Seven files differ from the previous version: `panels.mjs`, `panels.css`, `media.mjs`, `artwork-store.mjs`,
+`chain.mjs`, `calendar.mjs` and `app.mjs`. Chain access is the same as before:
+
+- current state is read through Multicall3 at one block;
+- event history is read from the deployment block over the four RPCs;
+- a log range is split only on an explicit block-span or result-limit error, never on a rate limit;
+- every endpoint's error is reported.
+
+`index.html` (with its Content-Security-Policy), `deployment.json` with the contract address, and all assets
+are unchanged.
 
 | Path | What it is |
 | --- | --- |
-| `web/` | The site as delivered by the owner: 33 files totalling 6,202,146 bytes, `index.html` at the root, no build step. Every file is in the root or in `assets/`. ethers.js ships as `assets/ethers.mjs`. |
+| `web/` | The site as delivered by the owner: 33 files totalling 6,206,991 bytes, `index.html` at the root, no build step. Every file is in the root or in `assets/`. ethers.js ships as `assets/ethers.mjs`. |
 | `dist/` | The hosted export: a byte-identical copy of `web/`, every file at the same path. All asset URLs are relative (`./…`), so it works at a gateway subpath or an ENS name. Routes are hash routes (`#door/5`, `#list`, `#my-doors`, `#how`, `#menu`, `#wallet`). |
 | `docs/site-files.sha256` | sha256 of every file in `web/` |
 | `scripts/export-site.sh` | Rebuilds `dist/` from `web/` and verifies it |
@@ -77,43 +86,45 @@ When the owner ships new site files, replace `web/` with them, then regenerate t
 
 ### Checks run for this delivery
 
-Run on 2026-12-02 against the committed `dist/`. Details are in `docs/validation.md`.
+Run on 2026-12-07 against the committed `dist/`. Details are in `docs/validation.md`.
 
 - **Source fidelity:** `diff -r` finds no difference between `web/` and the pinned commit's `web/`
-  folder. It has 33 files, none added, changed or left out, totalling 6,202,146 bytes.
+  folder. It has 33 files, none added, changed or left out, totalling 6,206,991 bytes.
 - **Export:** `sh scripts/export-site.sh` exits 0 with
   `OK: 33 files in web/ match docs/site-files.sha256; dist/ is identical; contract 0xa6c835F3791BeA91820267155E1291b752128376 on chain 1`.
 - **Syntax:** `node --check` passes on all 11 JavaScript modules, `assets/ethers.mjs` included. The site
   has no TypeScript, so there is no `tsc` step.
 - **Contract:**
-  - `assets/swarmvent-abi.json` is identical to `forge inspect` of
-    `src/SwarmventCalendar.sol:SwarmventCalendar` (121 entries).
   - The keccak256 of the live mainnet runtime code at the contract address equals `runtimeCodeHash`
     in `web/deployment.json` (`0x3b1379d5…058d`).
-- **The 403 is fixed:**
-  - Called directly, `eth_getLogs` from the deployment block returns HTTP 403 "Archive requests require
-    a personal token" from PublicNode. Tenderly, MEV Blocker and BlockPI each return the contract's logs.
-  - In the browser, PublicNode refuses one history read per session with 403. Tenderly then serves
-    the history, and the page loads without an error ("1 of 24 doors funded").
-  - With Tenderly blocked, MEV Blocker and BlockPI serve the history. With Tenderly and MEV Blocker both
-    blocked, BlockPI serves it alone. The page loads in both cases.
-- **Interaction test** (Playwright, Chromium, `dist/` served under the subpath `/ipfs/bafytest/`):
-  **67 passed, 0 failed** at 390×844, 320×640 and 1440×900. It covered:
-  - the live chain read, 24 doors, no "HTTP 403" text, and the network notice staying hidden;
-  - opening a door by click, every hash route, no horizontal overflow, and the heading on the first screen;
-  - arrow-key door navigation, door 02's live collecting state (0.20 / 0.50 IMD), the deployed address on
-    "How it works", and "Check for wallets" with no wallet;
-  - every local file was served with status 200. The only console error is the browser's own log of
-    PublicNode's single 403, which the site handles.
+  - `assets/swarmvent-abi.json` has not changed since the previous delivery, which matched it against
+    `forge inspect` (121 entries). `forge` is not installed here, so that comparison was not repeated.
+- **Interaction test** (Playwright, Chromium, `dist/` served under the subpath `/ipfs/bafytest/`, live mainnet):
+  **132 passed, 0 failed** at 390×844, 320×640 and 1440×900. It covered:
+  - the live chain read ("6 of 24 doors funded"), 24 doors, no load error, and the network notice hidden;
+  - opening a door by click, 7 hash routes, no horizontal overflow, and the heading on the first screen;
+  - **the new door details:** each delivered door (01–06) shows "Words used" and a visible
+    "View job on IMD Explorer" link to `https://explorer.imd.fun/jobs/<uuid>`, which opens in a new tab.
+    Collecting door 07 shows "Contributed words: vibecoding, onchain". Upcoming door 15 shows "None yet";
+  - arrow-key door navigation, the deployed address on "How it works", and "Check for wallets" with no wallet;
+  - every local file was served with status 200.
+- **Each endpoint unreachable in turn** (PublicNode, Tenderly, MEV Blocker, BlockPI, then `imd-ipfs.xyz`), at 390:
+  each run passed 16 of 16. The chain was read without a load error and the network notice stayed hidden,
+  and door 03's Explorer link appeared. With IPFS blocked, the link came from the Intake record on
+  `api.imd.fun`.
 - **Design probe** (`taste.mjs` at 320/390/1440): 12 of 16 checks pass, including render, layout, targets,
-  contrast, motion and share. Four checks flag choices in the owner's files: uppercase "Door list",
-  nav/brand chrome read as eyebrows, more than six type sizes, and monospace prose. These files did not
-  change in this version. The findings are recorded, not fixed, because the brief keeps the files unchanged.
+  contrast, motion and share. The four flagged checks are in the owner's files, which the brief keeps
+  unchanged, so they are recorded, not fixed:
+  - uppercase "Door list";
+  - eyebrows: brand and nav chrome, and now the "Contributed words" row above "Add a word";
+  - more than six type sizes;
+  - monospace prose.
 - **Not run:**
   - WebKit/Safari and Firefox;
   - screen readers, native 200% zoom and physical devices;
   - anything after connecting a wallet (connect, sign, pay, mint, refund), since no wallet or funds
-    were used.
+    were used;
+  - the "Order words" and "Paid words" variants, which no door is in today.
 
 ### Decisions made for this delivery
 
@@ -128,10 +139,11 @@ Run on 2026-12-02 against the committed `dist/`. Details are in `docs/validation
 
 ### After launch
 
-- **Owner follow-ups:** what remains is design-probe polish in the owner's files, listed in
-  `docs/validation.md`: uppercase labels, the number of type sizes, monospace prose, and `.ttf`
-  instead of `.woff2` fonts. None of them blocks a task. PublicNode still serves all current-state
-  reads. If another endpoint starts refusing history, the remaining ones carry it.
+- **Owner follow-ups:** these are listed in `docs/validation.md`. None of them blocks a task.
+  - Design-probe polish in the owner's files: uppercase labels, the number of type sizes, monospace prose,
+    and `.ttf` instead of `.woff2` fonts.
+  - The CSP does not allow `media.imd-cdn.xyz`. If the IPFS gateway is down, the `api.imd.fun` fallback
+    therefore shows artwork as links instead of inline. Adding that host to `img-src`/`media-src` would fix it.
 
 ## Participation and payments
 
