@@ -212,10 +212,12 @@ function priceWarning(door) {
   return `<p class="p-wallet-progress" data-price-warning>${why} The final payment is paused.${race}</p>`;
 }
 
-function mediaContent(art) {
-  if (art?.video) return `<video controls playsinline muted preload="none"${art.image ? ' poster="' + esc(art.image) + '"' : ''} aria-label="${art.sample ? 'Preview Advent film' : 'Advent film'}">
+function mediaContent(art, full = false) {
+  // The panel shows the gateway's 1024 px copy (art.preview); "View full-size artwork" opens the original.
+  const still = full ? art?.image : art?.preview || art?.image;
+  if (art?.video) return `<video controls playsinline muted preload="none"${still ? ' poster="' + esc(still) + '"' : ''} aria-label="${art.sample ? 'Preview Advent film' : 'Advent film'}">
     <source src="${esc(art.video)}">Your browser does not support this film.</video>`;
-  return art?.image ? `<img src="${esc(art.image)}" alt="${esc(art.alt)}" decoding="async">` : "";
+  return still ? `<img src="${esc(still)}" alt="${esc(art.alt)}" decoding="async">` : "";
 }
 
 function deliveredRecord(ctx, door, draft) {
@@ -292,6 +294,8 @@ function outcome(ctx, door) {
     if (door.reopened) content += `<p data-reopened>The owner reopened this door. ${model.nowMs() < door.closesAt ?
       "Free minting can resume if another delivery arrives before midnight UTC." : "Its free mint window has ended."}</p>`;
     content += orderWords(door);
+    if (ctx.deployment?.chainId === 1 && live(model)) content += `<div class="p-record-links"><a class="p-text-link" data-artwork-job hidden target="_blank" rel="noopener noreferrer">${
+      door.status === "funded" ? "Follow the job on IMD Explorer" : "View job on IMD Explorer"}</a></div>`;
     if (door.canRetry && door.retryPriceExact != null) {
       const approved = door.canPayRetry;
       const price = imd(door.retryPriceExact);
@@ -693,7 +697,7 @@ export function renderPanel(ctx) {
         }
         case "enlarge":
           root.querySelector(".p-artwork video")?.pause();
-          dialog.querySelector("[data-large-art]").innerHTML = mediaContent(displayArtwork(model.door(route.day).artwork,ctx.deployment));
+          dialog.querySelector("[data-large-art]").innerHTML = mediaContent(displayArtwork(model.door(route.day).artwork,ctx.deployment), true);
           dialog.showModal();
           break;
         case "close-art": dialog.close(); break;
