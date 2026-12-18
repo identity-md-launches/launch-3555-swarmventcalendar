@@ -20,7 +20,7 @@ and its ABI remain in the repository untouched; they are not part of the launch.
 ## Website
 
 The calendar's site is **swarmvent**, the owner's own static app, hosted from this repository.
-This version (site build `2026-12-17`) is live on Ethereum mainnet against the deployed SwarmventCalendar
+This version (site build `2026-12-18`) is live on Ethereum mainnet against the deployed SwarmventCalendar
 `0xa6c835F3791BeA91820267155E1291b752128376`, which is named in `web/deployment.json`.
 The site runs in the visitor's browser:
 
@@ -33,28 +33,27 @@ The site runs in the visitor's browser:
 
 There is no backend and no key.
 
-**What this version changes.** The page loads faster, and ordered doors get a job link.
+**What this version changes.** Connecting a wallet is fast. Before, the Approve and Add word button stayed disabled
+for about half a minute after connecting a wallet that held calendar NFTs. During that time the page scanned the
+wallet's whole transfer and free-mint history.
 
-1. **Smaller pictures.** Each door window shows a 256-pixel WebP copy of its delivered picture from the IMD
-   gateway (`imd-ipfs.xyz/…?img-width=256&img-format=webp`, about 35 KB instead of a 3–4 MB PNG). The door panel
-   shows a 1024-pixel copy. "View full-size artwork" opens the original file.
-2. **Shipped history.** The calendar's event history up to block 26,646,553 ships in `assets/history.json`.
-   Before using it, the page checks its block hash against the chain and its counts against the contract. A snapshot
-   that disagrees makes it read the whole history. Otherwise it reads only the later blocks, in 5,000-block
-   ranges, four at a time. A log read that hangs moves on to the next endpoint after 8 seconds.
-3. **Job link for ordered and failed doors.** An ordered door links the swarm job making its artwork
-   ("Follow the job on IMD Explorer"), and a failed door links its job ("View job on IMD Explorer"), as soon as the
-   Intake record on `api.imd.fun` names it. A delivered door keeps its "View job on IMD Explorer" link.
+1. **Connecting reads no event history.** The wallet's NFTs come from `ownerOf` for every token id from 1 to
+   `totalSupply`, batched through Multicall3. Its free mints come from the calendar's shared free-mint history. The
+   contract fixes that history's size: `totalSupply` minus the contributed words.
+2. **The shipped history includes the free mints.** `assets/history.json` is now version 2 and runs to block
+   26,659,255. The page reads only the blocks after it. Before using it, the page checks its block hash against the
+   chain and its counts against the contract. A snapshot that disagrees makes the page read the whole history.
+3. **At most four log reads at once** across all of a page's histories. A quota or daily-limit error never splits a
+   range. A range is split only on an explicit block-span or result-limit error. A log read that hangs moves on to
+   the next endpoint after 8 seconds. When every endpoint fails, each one's error is reported.
 
-Eight files differ from the previous version, and one is new: `app.mjs`, `artwork-store.mjs`, `chain.mjs`,
-`deployment.json` (adds `logRpcUrls`, `logSpan` and `seasonStartBlock`; the contract address is unchanged),
-`deployment.mjs`, `index.html` (its CSP adds `eth.api.pocket.network`), `media.mjs`, `panels.mjs`, and the new
-`assets/history.json`. A log range is still split only on an explicit block-span or result-limit error, never on
-a rate limit or quota error. When every endpoint fails, each one's error is reported.
+Door art, the bundled history and the job links work as in the last version. Three files differ from
+the previous version: `chain.mjs`, `panels.mjs` (an ordered door re-checks its job link every 15 s for up to 10
+minutes) and `assets/history.json`. No file was added or removed, and `deployment.json` is unchanged.
 
 | Path | What it is |
 | --- | --- |
-| `web/` | The site as delivered by the owner: 34 files totalling 6,228,687 bytes, `index.html` at the root, no build step. Every file is in the root or in `assets/`. ethers.js ships as `assets/ethers.mjs`. |
+| `web/` | The site as delivered by the owner: 34 files totalling 6,237,788 bytes, `index.html` at the root, no build step. Every file is in the root or in `assets/`. ethers.js ships as `assets/ethers.mjs`. |
 | `dist/` | The hosted export: a byte-identical copy of `web/`, every file at the same path. All asset URLs are relative (`./…`), so it works at a gateway subpath or an ENS name. Routes are hash routes (`#door/5`, `#list`, `#my-doors`, `#how`, `#menu`, `#wallet`). |
 | `docs/site-files.sha256` | sha256 of every file in `web/` |
 | `scripts/export-site.sh` | Rebuilds `dist/` from `web/` and verifies it |
@@ -64,8 +63,8 @@ a rate limit or quota error. When every endpoint fails, each one's error is repo
 
 ### Install, preview, rebuild
 
-Nothing needs installing. The site has no npm dependencies, no package manifest and no lockfile; it is
-plain ES modules and CSS with ethers.js already in `assets/`. The checks need only Node 18+.
+Nothing needs installing. The site has no npm dependencies, no package manifest and no lockfile. It is plain ES
+modules and CSS, with ethers.js already in `assets/`. The checks need only Node 18+.
 
 ```sh
 # preview the hosted export (any static server works; open http://localhost:8080/)
@@ -82,16 +81,16 @@ Open the site over HTTP, not as a `file://` page: browsers refuse ES modules loa
 `?preview=eve|collecting|day1|archive` in the URL switches to the site's local preview scenarios.
 These use sample data and no wallet, for example `http://localhost:8080/?preview=archive#door/6`.
 
-When the owner ships new site files, replace `web/` with them, then regenerate the manifest with
-`(cd web && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum) > docs/site-files.sha256`, then run
+When the owner ships new site files, replace `web/` with them. Then regenerate the manifest with
+`(cd web && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum) > docs/site-files.sha256`, and run
 `sh scripts/export-site.sh`. A newer `assets/history.json` comes with the owner's files like any other file.
 
 ### Checks run for this delivery
 
-Run on 2026-12-17 against the committed `dist/`. Details are in `docs/validation.md`.
+Run on 2026-12-18 against the committed `dist/`. Details are in `docs/validation.md`.
 
-- **Source fidelity:** `diff -r` finds no difference between `web/` and the pinned commit's `web/`
-  folder. It has 34 files, none added, changed or left out, totalling 6,228,687 bytes.
+- **Source fidelity:** `diff -r` finds no difference between `web/` and the pinned commit's `web/` folder. It has
+  34 files totalling 6,237,788 bytes, with none added, changed or left out.
 - **Export:** `sh scripts/export-site.sh` exits 0 with
   `OK: 34 files in web/ match docs/site-files.sha256; dist/ is identical; contract 0xa6c835F3791BeA91820267155E1291b752128376 on chain 1`.
 - **Syntax:** `node --check` passes on all 11 JavaScript modules, `assets/ethers.mjs` included. The site
@@ -99,36 +98,35 @@ Run on 2026-12-17 against the committed `dist/`. Details are in `docs/validation
 - **Contract and snapshot:**
   - The keccak256 of the live mainnet runtime code equals `runtimeCodeHash` in `web/deployment.json`
     (`0x3b1379d5…058d`).
-  - Block 26,646,553 on mainnet has the hash recorded in `assets/history.json`
-    (`0x1ed59929…4d77`). The snapshot holds 50 contributions and 24 door records.
-  - `assets/swarmvent-abi.json` is unchanged since earlier deliveries. `forge` is not installed here, so
-    the `forge inspect` comparison was not repeated.
+  - Block 26,659,255 has the hash and time recorded in `assets/history.json` (`0x26eb6361…4a8a`).
+  - At that block, `totalSupply()` is 127. That equals the snapshot's 54 contributions plus 73 free mints, and the
+    127 token ids cover 1–127.
+  - `assets/swarmvent-abi.json` is unchanged since earlier deliveries. `forge` is not installed here, so the
+    `forge inspect` comparison was not repeated.
 - **Interaction test** (Playwright, Chromium, `dist/` served under the subpath `/ipfs/bafytest/`, live mainnet):
-  **142 passed, 0 failed** at 390×844, 320×640 and 1440×900. It covered:
-  - the live load (about 1.2–1.3 s to "16 of 24 doors funded"), no load error, the network notice hidden, no
-    horizontal overflow, and the heading on the first screen;
-  - the snapshot block's hash being read from the chain, and the event history read starting at block 26,646,554,
-    in ranges of at most 5,000 blocks, at most four at a time, and only on the four history RPCs;
-  - all 16 delivered door windows loading the 256 px WebP (natural width 256);
-  - **for each delivered door, 01–16:** the panel shows the 1024 px copy, "View full-size artwork" (door 06:
-    "View full-size film") opens the original, and "View job on IMD Explorer" links
-    `https://explorer.imd.fun/jobs/<uuid>`;
-  - 7 hash routes, arrow-key door navigation, and the deployed address on "How it works";
-  - every local file requested was served with status 200.
-- **Each history RPC unreachable in turn** (MEV Blocker, Pocket, BlockPI, PublicNode): the calendar loaded each
-  time, the history read went to another endpoint, and door 01's job link appeared (7 of 7 checks per run).
-- **RPC failure rules** (responses injected in the browser): an HTTP 429 "daily request quota exceeded" or a
-  JSON-RPC "rate limit exceeded" on every history RPC never split a range. The load error then named all four
-  endpoints with their own errors. A 2,000-block limit did split the 5,000-block ranges, and the page loaded.
-  A hanging MEV Blocker log read moved on to Pocket after 8.5 s. A snapshot made to disagree with the
-  contract's counts made the page reread the whole history from the deployment block, and it loaded. 9 of 9 passed.
-- **Ordered and failed door links:** no door is ordered or failed on chain today. The job resolver in
-  `dist/media.mjs` was unit-tested against a mocked `api.imd.fun` Intake record. It returned the job id for an
-  ordered and for a failed door. It returned nothing while no job was admitted, for another request's record, and
-  for a door without a request. 6 of 6 passed.
-- **Design probe** (`taste.mjs` at 320/390/1440): 12 of 16 checks pass, including render, layout, targets,
-  contrast, motion and share. The four flagged checks are in the owner's files, which the brief keeps
-  unchanged, so they are recorded, not fixed:
+  **61 passed, 0 failed**.
+  - **Connect a wallet holding 14 NFTs:** "Approve 0.10 IMD" was enabled **684 ms** after clicking Connect, with
+    **no log read**. "My doors" lists 14 tokens, equal to `balanceOf`.
+  - **Connect a wallet holding 33 NFTs:** "Your word is in" appeared after 607 ms, with no log read. "My doors" lists
+    33 tokens.
+  - The wallet is a mock EIP-6963 provider that answers only accounts and the chain id.
+  - Live load in 1.2–1.4 s at 390, 320 and 1440, with no overflow and the heading on the first screen.
+  - The snapshot block's hash was read. The history read starts at block 26,659,256 and uses only the history RPCs.
+  - Six hash routes render, the deployed address shows on "How it works", every local file returns 200, and the
+    console shows no errors.
+- **Each history RPC unreachable in turn** (MEV Blocker, Pocket, BlockPI, PublicNode): the calendar loaded each time,
+  history came from another endpoint, and door 01's job link appeared.
+- **RPC failure rules** (responses injected in the browser):
+  - A different quota or daily-limit answer on each history RPC never split the range. The load error named all four
+    endpoints with their own errors.
+  - A 25-block span limit split the ranges, and the page loaded.
+  - A hanging MEV Blocker log read moved on to Pocket after 8.2 s.
+  - A snapshot missing one free mint made the page reread the elf, order and free-mint histories from the deployment
+    block. It loaded with **at most 4 log reads at once**, measured inside the page. That fallback took 53–70 s on
+    public RPCs.
+- **Design probe** (`taste.mjs` at 320/390/1440): 12 of 16 checks pass, including render, layout, targets, contrast,
+  motion and share. The four flagged checks are in the owner's files, which the brief keeps unchanged, so they are
+  recorded, not fixed:
   - uppercase "Door list";
   - eyebrows: brand and nav chrome, and the "Contributed words" row above "Add a word";
   - more than six type sizes;
@@ -136,9 +134,8 @@ Run on 2026-12-17 against the committed `dist/`. Details are in `docs/validation
 - **Not run:**
   - WebKit/Safari and Firefox;
   - screen readers, native 200% zoom and physical devices;
-  - anything after connecting a wallet (connect, sign, pay, mint, refund), since no wallet or funds
-    were used;
-  - the ordered and failed door panels in a browser against live data, since no door is in either state.
+  - any transaction (approve, pay, mint, refund), and a real wallet extension. No funds were used;
+  - the ordered and failed door panels against live data, since no door is in either state.
 
 ### Decisions made for this delivery
 
@@ -150,6 +147,7 @@ Run on 2026-12-17 against the committed `dist/`. Details are in `docs/validation
   `https://swarmvent.imd.site/`. The image file ships in `dist/assets/swarmvent-share.jpg`.
 - **The repository the files were taken from is not named** here or in the site. It is only where
   the files came from, and this repository remains the calendar's official one.
+- **Wallet tests used two public holder addresses** read-only, through a mock provider. Nothing was signed.
 
 ### After launch
 
@@ -158,8 +156,8 @@ Run on 2026-12-17 against the committed `dist/`. Details are in `docs/validation
     and `.ttf` instead of `.woff2` fonts.
   - The CSP does not allow `media.imd-cdn.xyz`. If the IPFS gateway is down, the `api.imd.fun` fallback
     therefore shows artwork as links instead of inline. Adding that host to `img-src`/`media-src` would fix it.
-  - A full history reread (a snapshot that disagrees with the chain) runs the contribution and order histories
-    side by side. Each runs four ranges at a time, so up to eight log reads can be in flight together.
+  - A full history reread (a snapshot that disagrees with the chain) is slow on public RPCs (about a minute). A
+    fresher `assets/history.json` keeps the normal load at a single log read.
 
 ## Participation and payments
 

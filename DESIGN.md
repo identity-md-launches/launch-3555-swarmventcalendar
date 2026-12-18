@@ -1,7 +1,7 @@
 # Swarmvent Calendar website: design system
 
 This documents the site as it ships in `web/` (and its byte-identical export `dist/`), site build
-`2026-12-17`: 34 files totalling 6,228,687 bytes, all in the root or in `assets/`. The site is the
+`2026-12-18`: 34 files totalling 6,237,788 bytes, all in the root or in `assets/`. The site is the
 owner's finished static app, hosted unchanged; nothing here was redesigned. All values below are taken
 from the source files named beside them. A later page should reuse these tokens and components rather
 than add new ones.
@@ -55,7 +55,7 @@ Literal values used for single roles:
 
 `color-scheme: dark` is set on `:root`. There is no light theme.
 
-Measured on 2026-12-17: the taste probe found all measured text at 4.5:1 or better (3:1 for large text) at 320, 390 and
+Measured on 2026-12-18: the taste probe found all measured text at 4.5:1 or better (3:1 for large text) at 320, 390 and
 1440 wide (see `docs/validation.md`). Pairs over the illustration itself were not measured.
 
 ## Typography
@@ -120,8 +120,8 @@ A Content-Security-Policy meta tag (`index.html:5`) allows connections only to t
   Door list button. Checked in Chromium at 844×390 and 1024×400.
 - Panels: `.panel-station` `width: min(46rem, calc(100% - 30px))`, door panels `max-width: 37rem`.
 
-Observed on 2026-12-17 in Chromium: no horizontal scroll at 320, 390 and 1440 on every hash route and on each
-of the 16 delivered doors' records. At 390 the first screen holds the title, the whole house, the season stamp with the Door
+Observed on 2026-12-18 in Chromium: no horizontal scroll at 320, 390 and 1440 on the start page, and at 390 on
+every hash route (on 2026-12-17 also on each delivered door's record; no CSS changed since). At 390 the first screen holds the title, the whole house, the season stamp with the Door
 list button, and the start of today's door panel: its raised amount, countdown, "Contributed words" and the
 "Add a word" heading.
 
@@ -150,12 +150,13 @@ Borders are 1–2px solid; panel frames use `2px solid #191b19`.
 | Primary command | `.p-command` (`panels.css:156-161`) | Full-width green action with a trailing arrow: "Check for wallets", pay and mint actions. Min height 49px. |
 | Secondary key | `.terminal-key` (`site.css:197-202`) | Outlined dark-green link button, min height 44px ("View Door 01"). |
 | Status row and progress | `.p-statusrow`, `.p-state`, `.p-progress` | Dot plus state word (Upcoming, Collecting, Delivered…), date, raised/target in IMD, five-segment bar. |
+| Contribution button | `.p-contribution button[type="submit"]` (`panels.mjs:143-169`, `:456`, `:470`) | The form's one command walks the visitor through "Connect wallet", "Switch to …", "Approve ⟨amount⟩ IMD" (step 1 of 2) and "Add word · ⟨amount⟩ IMD" (step 2 of 2), with the step and a help line above it. It is `disabled` while a wallet request or refresh runs. Connecting reads no event history (NFTs by `ownerOf` through Multicall3), so the button is ready in under a second after Connect (684 ms measured). |
 | Word and amount entry | `input[name="word"]`, `input[name="slider"]`, `.p-number-field` (`panels.css:142-150`) | Labelled fields with help text, min height 43–46px; errors in `.p-error`, results in `.p-feedback`. |
 | Door facts | `<dl class="p-facts">` (`panels.css:221-224`); word rows from `wordFacts` (`panels.mjs:108-118`) | Label/value rows under a rule. The muted label (`dt`) keeps up to 46% of the width (`flex-shrink: 0`). The value (`dd`) is right-aligned and wraps anywhere. Word rows: before an order, "Contributed words" ("None yet" while upcoming or collecting). After an order, "Words used" lists the words the artwork was made from, or "Order words" when the owner set the media. "Paid words" is added when the owner skipped words. The rows appear in an open door's readout and in a delivered door's record, beside Date and Raised. |
-| Artwork job link | `panels.mjs:297-298` (ordered and failed doors), `panels.mjs:320-322` (delivered), `panels.mjs:589-600`; `.p-record-links` (`panels.css:178`) | One `.p-text-link` (44px tall, new tab, `rel="noopener noreferrer"`) in the door's outcome, labelled by state: **ordered** ("Swarm at work") "Follow the job on IMD Explorer"; **failed** "View job on IMD Explorer"; **delivered** "View job on IMD Explorer", stacked under "View on OpenSea", which shows only after the door's day. The link starts `hidden` and appears once the job id is known, so keyboard users never reach a dead link. A delivered door's id comes from the result manifest on IPFS, or else from the Intake record on `api.imd.fun`; an ordered or failed door's id comes from the Intake record of its current request (`media.mjs:286-300`, cached per request in `artwork-store.mjs:37-46`). The link points to `https://explorer.imd.fun/jobs/<job id>`. If no id is found, the panel retries once after 15 s and otherwise shows no link. |
+| Artwork job link | `panels.mjs:297-298` (ordered and failed doors), `panels.mjs:320-322` (delivered), `panels.mjs:589-600`; `.p-record-links` (`panels.css:178`) | One `.p-text-link` (44px tall, new tab, `rel="noopener noreferrer"`) in the door's outcome, labelled by state: **ordered** ("Swarm at work") "Follow the job on IMD Explorer"; **failed** "View job on IMD Explorer"; **delivered** "View job on IMD Explorer", stacked under "View on OpenSea", which shows only after the door's day. The link starts `hidden` and appears once the job id is known, so keyboard users never reach a dead link. A delivered door's id comes from the result manifest on IPFS, or else from the Intake record on `api.imd.fun`; an ordered or failed door's id comes from the Intake record of its current request (`media.mjs:286-300`, cached per request in `artwork-store.mjs:37-46`). The link points to `https://explorer.imd.fun/jobs/<job id>`. If no id is found, the open panel asks again every 15 s, up to 40 times (10 minutes), and otherwise shows no link (`panels.mjs:595-603`). |
 | Delivered artwork | `panels.mjs:215-221` (`mediaContent`), `panels.mjs:225-268` (the door record), `media.mjs` (`displayArtwork`, `deliveryFileLinks`) | `<figure class="p-artwork">` with an image or a `<video controls muted preload="none">` with a poster. The panel shows the gateway's 1024 px WebP copy (`?img-width=1024&img-format=webp`); "View full-size artwork" (or "View full-size film") opens a dialog with the original file. When media can't be shown inline, the panel lists "Open artwork/poster/film on ⟨host⟩" links (`.p-text-link`, new tab) and a free "Retry artwork" command. A "Loading the delivered artwork…" status shows while it loads. |
 | Startup error | `app.mjs`, `.load-error` (`site.css:211-212`) | Message on a screen surface with an underlined "Try again" `<button>` that reloads the page. |
-| Network notice | `#network-notice` (`index.html`, `calendar.css:54`) | `role="status"` banner with a "Retry connection" button when the public RPCs fail. It stays hidden when an endpoint only refuses event history (PublicNode's archive 403), because the other RPCs serve it (`chain.mjs:92-186`). Event history is read from the four history RPCs only after the block of the shipped snapshot `assets/history.json`, in 5,000-block ranges, four at a time; when every endpoint fails, the load error lists each endpoint's own error. |
+| Network notice | `#network-notice` (`index.html`, `calendar.css:54`) | `role="status"` banner with a "Retry connection" button when the public RPCs fail. It stays hidden when an endpoint only refuses event history (PublicNode's archive 403), because the other RPCs serve it (`chain.mjs:92-186`). Event history (words, orders and free mints) is read from the four history RPCs only after the block of the shipped snapshot `assets/history.json` (version 2, block 26,659,255), in 5,000-block ranges, at most four log reads at once for the whole page (`chain.mjs:191`); when every endpoint fails, the load error lists each endpoint's own error. |
 | Footer | `.site-footer` (`site.css:204-210`) | Risk line, "Calendar details" link, live UTC clock. |
 
 Wallet discovery: with no wallet, "Check for wallets" keeps focus and writes "No wallet found…" to the
